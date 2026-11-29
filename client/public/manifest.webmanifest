@@ -1,0 +1,10 @@
+{
+  "name": "Bol Khata",
+  "short_name": "Bol Khata",
+  "description": "Voice-first udhaar khata for kirana shops",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf6ee",
+  "theme_color": "#c2410c",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
