@@ -1,0 +1,38 @@
+# One command: `docker compose up` -> http://localhost:3000
+# Starts with no API keys and no .env file. Optional keys go in .env (see .env.example).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bolkhata
+      POSTGRES_PASSWORD: bolkhata
+      POSTGRES_DB: bolkhata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bolkhata -d bolkhata"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://bolkhata:bolkhata@db:5432/bolkhata
+      SEED_DEMO: ${SEED_DEMO:-1}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
+      SMS_WEBHOOK_TOKEN: ${SMS_WEBHOOK_TOKEN:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
