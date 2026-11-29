@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bol Khata · Pitch Deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fbf6ee; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1f1a14; }
+  .slide { width: 1280px; height: 720px; padding: 64px 80px; position: relative; page-break-after: always; overflow: hidden; background: #fbf6ee; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #c2410c; margin-bottom: 14px; }
+  h1 { font-size: 64px; line-height: 1.05; margin: 0 0 20px; letter-spacing: -1.5px; }
+  h2 { font-size: 42px; line-height: 1.1; margin: 0 0 26px; letter-spacing: -0.8px; }
+  p, li { font-size: 23px; line-height: 1.42; }
+  ul { margin: 0; padding-left: 28px; }
+  li { margin-bottom: 10px; }
+  .muted { color: #74695c; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .box { background: #fff; border: 1px solid #ebe1d2; border-radius: 18px; padding: 22px 26px; }
+  .box h3 { margin: 0 0 8px; font-size: 24px; }
+  .box p, .box li { font-size: 19px; }
+  .big { font-size: 64px; font-weight: 800; color: #c2410c; letter-spacing: -2px; line-height: 1; }
+  .green { color: #2b8a3e; }
+  .orange { color: #c2410c; }
+  .quote { font-size: 34px; font-weight: 700; background: #fff1e6; border-left: 8px solid #c2410c; padding: 20px 28px; border-radius: 12px; margin: 18px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #ebe1d2; vertical-align: top; }
+  th { font-size: 16px; text-transform: uppercase; letter-spacing: 1px; color: #74695c; }
+  .foot { position: absolute; bottom: 26px; left: 80px; right: 80px; display: flex; justify-content: space-between; font-size: 15px; color: #74695c; }
+  .cover { background: #c2410c; color: #fff7ed; }
+  .cover .kicker { color: #ffd8a8; }
+  .cover .muted { color: #ffe8cc; }
+  .flow { display: flex; gap: 14px; align-items: stretch; }
+  .flow .box { flex: 1; }
+  .compact h2 { font-size: 34px; margin-bottom: 16px; }
+  .compact table { font-size: 15.5px; }
+  .compact th, .compact td { padding: 6px 10px; }
+  .step { font-size: 15px; font-weight: 800; color: #c2410c; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide cover">
+  <div class="kicker">India Runs on Voice · Livelihoods and small business</div>
+  <h1 style="font-size:96px">Bol Khata<br><span style="font-size:56px">बोल खाता</span></h1>
+  <p style="font-size:32px; max-width: 980px">A voice-first udhaar ledger for kirana shopkeepers. Say the entry you already say to the customer, and the khata writes itself.</p>
+  <p class="quote" style="background:rgba(255,255,255,.12); border-color:#fff7ed; color:#fff">“Sharma ji, do kilo atta, 240 udhaar.” → saved, read back aloud, balance updated.</p>
+  <div class="foot" style="color:#ffe8cc"><span>Team Kuch Bhi · Srinidhi Narendran · Anisha Singhal</span><span>github.com/citruswhale/bol-khata</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">1 · The problem</div>
+  <h2>Credit is how kirana stores keep customers, and a paper notebook is how they lose money.</h2>
+  <div class="grid2">
+    <ul>
+      <li>Almost every kirana store sells daily goods on <b>udhaar</b> to regulars and records it in a paper <b>bahi-khata</b>.</li>
+      <li>Entries are scribbled mid-sale, with hands full and a queue waiting, so they get <b>missed, smudged or disputed</b>.</li>
+      <li>At month-end the owner cannot say exactly who owes what. Asking for money is awkward, so <b>a lot of it is never recovered</b>.</li>
+    </ul>
+    <ul>
+      <li>Typed ledger apps exist, but stopping a sale to unlock a phone, find a name and type an amount takes ~30 seconds. <b>So most shops stay on paper.</b></li>
+      <li>Many owners are older or have limited schooling and are uncomfortable reading or typing on a phone.</li>
+      <li>Every missed entry is the shopkeeper's own money, lost.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Bol Khata</span><span>Problem</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">1 · The solution</div>
+  <h2>Speak the entry. Bol Khata does the rest.</h2>
+  <div class="flow">
+    <div class="box"><div class="step">SAY</div><h3>“Sharma ji, do kilo atta, 240 udhaar”</h3><p>Hindi, Kannada, Tamil, English or a mix. Numbers like “do sau chalis”, “two forty” and “dhai sau” all work.</p></div>
+    <div class="box"><div class="step">HEAR BACK</div><h3>“Sharma ji ke khate mein ₹240 jod diya. Ab total ₹1,240.”</h3><p>A big card with the amount in orange (credit) or green (paid), plus a 10-second Undo.</p></div>
+    <div class="box"><div class="step">COLLECT</div><h3>“Sabko reminder bhejo”</h3><p>Each customer gets a polite SMS/WhatsApp message with their balance and a UPI pay link and QR. No awkward asking.</p></div>
+    <div class="box"><div class="step">SETTLE DISPUTES</div><h3>▶ Play the original voice</h3><p>Every entry keeps its audio clip and transcript as proof. Nothing is ever hard-deleted.</p></div>
+  </div>
+  <p class="muted" style="margin-top:26px">Also by voice: “Sharma ji ne 500 diye” (payment) · “Sharma ji ka kitna baaki hai?” · “Aaj kitna udhaar gaya?” (daily summary + top 3) · “Nahi, 420 tha” (correct) · “Galat ho gaya” (undo).</p>
+  <div class="foot"><span>Bol Khata</span><span>Solution</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">1 · Why voice comes first</div>
+  <h2>The words are already being said out loud. We just listen.</h2>
+  <div class="grid3">
+    <div class="box"><div class="big">2 s</div><p>to speak an entry, versus ~30 s to type one in an app. That gap decides whether the entry gets made at a busy counter.</p></div>
+    <div class="box"><div class="big">0</div><p>reading or typing skills needed. Setup is by voice too: “Aap kis bhasha mein baat karenge?”</p></div>
+    <div class="box"><div class="big">1 clip</div><p>of audio per entry, which becomes the proof in a dispute. A typed ledger can't offer that.</p></div>
+  </div>
+  <p style="margin-top:30px">Without voice, this is just another ledger app that shopkeepers stop using after a week. With voice, the record is a by-product of the sale.</p>
+  <div class="foot"><span>Bol Khata</span><span>Why voice</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">The working prototype</div>
+  <h2>What we built in Round 2. It runs with one command and no keys.</h2>
+  <div class="grid2">
+    <ul style="font-size:20px">
+      <li><b>Understands mixed speech in any script.</b> Devanagari, Kannada and Tamil transcripts are transliterated into one form, and spoken numbers in Hindi, English, Kannada and Tamil (with fractions like dhai, dedh and saade) become integers.</li>
+      <li><b>Finds the right customer.</b> “Sharmaji”, “Sharma ji” and “शर्मा जी” match the same person. If two customers share a name it asks “gali wale ya doodh wale?”, and an unknown name prompts “Naya customer banayein?”.</li>
+      <li><b>Grammar-aware intent.</b> “Sharma ji <i>ne</i> 500 diye” is a payment and “Sharma ji <i>ko</i> 240 ka saman diya” is credit. In “likh do”, “do” is the verb, not the number 2.</li>
+    </ul>
+    <ul style="font-size:20px">
+      <li><b>React mobile web app:</b> hold-to-talk or tap-to-talk with automatic stop after 1.5 s of silence, a live transcript, and spoken confirmations in the user's language.</li>
+      <li><b>Node/Express + PostgreSQL:</b> customers, entries with audio, reminders, and a public UPI pay page.</li>
+      <li><b>Offline:</b> the clip is queued in IndexedDB, synced when the network returns, and marked “pending”.</li>
+      <li><b>27 automated tests</b> cover every voice flow against real Postgres SQL.</li>
+      <li>Demo shop is seeded with 5 customers and a week of entries.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Bol Khata</span><span>Prototype</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Trust: when speech gets it wrong</div>
+  <h2>One wrong amount (₹240 saved as ₹2,400) and the shopkeeper goes back to paper. So the safety rules live in the server, not the UI.</h2>
+  <table style="font-size:20px">
+    <tr><th>Situation</th><th>What Bol Khata does</th></tr>
+    <tr><td>No amount heard</td><td>Asks “Kitne rupaye?”. It never saves an entry without an amount.</td></tr>
+    <tr><td>Confidence &lt; 0.7, or amount &gt; ₹5,000</td><td>Reads the entry back and saves only after a spoken “haan”. Saying “nahi, 900” fixes the amount in the same breath.</td></tr>
+    <tr><td>Noisy or empty audio</td><td>“Thoda paas aakar dobara boliye.” The mic stays open and no partial entry is saved.</td></tr>
+    <tr><td>Fails twice</td><td>Never asks a third time. It shows what was heard as editable fields with a big number keypad.</td></tr>
+    <tr><td>Customer chatter</td><td>Speech is processed only while the mic is active.</td></tr>
+    <tr><td>Mistake noticed late</td><td>“Nahi, 420 tha” within 10 s corrects the amount, and the original stays in the entry's history. Undo is a soft delete.</td></tr>
+  </table>
+  <div class="foot"><span>Bol Khata</span><span>Reliability</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">2 · Who it is for</div>
+  <h2>Kirana owners and helpers who still keep a paper bahi-khata.</h2>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>Primary user:</b> shop owner or helper, aged 25–65, in small towns and cities, using a basic Android phone kept near the counter. Speaks Hindi, Kannada, Tamil, Telugu, Marathi, Bengali or English, often mixed.</li>
+        <li><b>Secondary user:</b> the customer, often a daily-wage or low-income family that relies on monthly grocery credit. They get a clear, fair record and a one-tap way to pay, and never need the app.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box" style="margin-bottom:16px"><div class="big">1.3 crore+</div><p>kirana stores in India, most in small towns and villages, almost all of which sell on credit.</p></div>
+      <div class="box"><div class="big">1.3 lakh</div><p>shops at just 1% reach: our first realistic target, focused on those still using paper because typing doesn't fit their counter.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Bol Khata</span><span>Users and market</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide compact">
+  <div class="kicker">3 · What it depends on</div>
+  <h2>Each external dependency is optional and has a fallback. The core works with no paid service.</h2>
+  <table>
+    <tr><th>Dependency</th><th>Used for</th><th>If it gets costly or stops working</th></tr>
+    <tr><td><b>Browser speech recognition</b> (Web Speech API, Chrome/Android)</td><td>Live transcript in hi-IN, kn-IN, ta-IN and more. Free, no key.</td><td>Not available everywhere and needs a network. We fall back to Sarvam if configured, otherwise to the keypad. Audio is always recorded, so it can be transcribed later.</td></tr>
+    <tr><td><b>Sarvam AI speech-to-text</b> (optional)</td><td>Indian-language and code-mixed STT for browsers without a recogniser and for offline clips</td><td>Paid per audio minute. An entry is ~3 s, so ~40 entries/day is ~2 min of audio per shop. It is only used as a fallback, so most entries cost nothing. Can be swapped for Bhashini (government) or an on-device model.</td></tr>
+    <tr><td><b>Claude (LLM)</b> (optional)</td><td>Second opinion only when the rule parser is unsure (strict JSON output)</td><td>Never on the hot path, so the common case costs nothing and needs no network call. If cost or availability is a problem, switch it off: the built-in parser handles all the demo flows alone. Could move to a smaller, cheaper model.</td></tr>
+    <tr><td><b>Phone text-to-speech</b></td><td>Spoken confirmations</td><td>Built into Android and works offline. The on-screen card always shows the same confirmation.</td></tr>
+    <tr><td><b>SMS gateway</b> (optional webhook) and <b>UPI</b></td><td>Auto-sending reminders, and payment links/QR</td><td>Without a gateway, reminders open the phone's SMS/WhatsApp with the text filled in. UPI deep links are an open standard with no fee.</td></tr>
+    <tr><td><b>PostgreSQL</b></td><td>Ledger storage</td><td>Open source and self-hostable. An embedded Postgres (PGlite) runs the same SQL with no server.</td></tr>
+  </table>
+  <div class="foot"><span>Bol Khata</span><span>Dependencies and risk</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">4 · Launch plan</div>
+  <h2>Start with 50 shops in one multilingual city, grow through the people who already visit kirana stores every week.</h2>
+  <div class="grid3">
+    <div class="box"><div class="step">WEEKS 0–8 · PILOT</div><h3>50 stores, one city</h3><p>Bengaluru: a mix of Kannada, Hindi and Tamil tests code-mixed speech from day one. We sit at the counter during rush hour, tune the number and name parser on real recordings (with consent), and track the success metrics on the next slide.</p></div>
+    <div class="box"><div class="step">MONTHS 3–6 · SPREAD</div><h3>Ride existing visits</h3><p>FMCG distributor salespeople and wholesale suppliers visit kiranas weekly. One live 2-minute demo at the counter does the selling. Short WhatsApp videos in Hindi and Kannada show “say it, it's saved”. Shopkeepers refer neighbours.</p></div>
+    <div class="box"><div class="step">MONTHS 6–12 · GROW</div><h3>Every reminder is an ad</h3><p>Each reminder a customer receives carries the shop's name and a clean pay page, so other shopkeepers see it working. Add Telugu, Marathi and Bengali voice replies, then expand to cities with those languages.</p></div>
+  </div>
+  <p style="margin-top:26px"><b>Model:</b> the core voice ledger stays free. A paid tier (auto-sent SMS reminders, collection reports, multiple helpers on one khata) is priced well below the money it recovers. Later: partnerships with UPI and lending players who value a clean credit history for small shops.</p>
+  <div class="foot"><span>Bol Khata</span><span>Go-to-market</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">How we'll know it worked</div>
+  <h2>8-week pilot, 50 stores, five measurable targets.</h2>
+  <table>
+    <tr><th>Signal</th><th>Target</th><th>How we measure it</th></tr>
+    <tr><td>Daily use</td><td><b>≥ 70%</b> of stores still logging by voice in week 8</td><td>Stores with at least one voice entry per day</td></tr>
+    <tr><td>Accuracy</td><td><b>≥ 95%</b> of entries saved with the right customer and amount</td><td>Undo and correction rate per entry (logged by the app)</td></tr>
+    <tr><td>Speed</td><td><b>&lt; 5 s</b> per entry (vs ~30 s typing)</td><td>Time from mic press to saved entry</td></tr>
+    <tr><td>Money recovered</td><td><b>+20%</b> credit collected within 30 days</td><td>Compared with the store's paper records from before the pilot</td></tr>
+    <tr><td>Disputes</td><td>Fewer arguments over balances</td><td>Short voice survey and audio-playback usage</td></tr>
+  </table>
+  <p class="muted" style="margin-top:20px"><b>Main risk, stated honestly:</b> recognition of names and amounts in a noisy shop with strong accents. The read-back, spoken “haan”, voice-clip proof and instant undo reduce the damage, but real-shop accuracy must be proven in the pilot before we scale.</p>
+  <div class="foot"><span>Bol Khata</span><span>Impact</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Round 3 and the finale</div>
+  <h2>From working prototype to a product shops can rely on.</h2>
+  <div class="grid2">
+    <ul>
+      <li>Full spoken replies in Telugu, Marathi and Bengali (already understood by the parser).</li>
+      <li>On-device speech recognition for fully offline counters.</li>
+      <li>A shopkeeper-specific vocabulary that learns their customers' names and nicknames from corrections.</li>
+    </ul>
+    <ul>
+      <li>Voice-note reminders in the customer's own language.</li>
+      <li>Multiple helpers on one shared khata, with each entry tagged by who spoke it.</li>
+      <li>Month-end statement per customer, with every entry's audio linked.</li>
+    </ul>
+  </div>
+  <p class="quote">Kirana shops run on trust and memory. Bol Khata gives them a memory that listens.</p>
+  <div class="foot"><span>Team Kuch Bhi · Srinidhi Narendran · Anisha Singhal</span><span>github.com/citruswhale/bol-khata</span></div>
+</section>
+
+</body>
+</html>
