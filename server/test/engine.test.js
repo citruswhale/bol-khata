@@ -189,3 +189,38 @@ test('offline clips are saved as pending', async () => {
   assert.equal(r.entry.status, 'pending');
   assert.equal(r.entry.source, 'offline');
 });
+
+// ---- regressions found in edge-case testing ----
+
+test('a different name that is spelled alike (Rajesh vs Ramesh) is NOT saved to the wrong khata', async () => {
+  const s = session();
+  const r = await say(s, 'Rajesh 40 udhaar');
+  assert.equal(r.key, 'new_customer');
+  assert.match(r.show, /Rajesh/);
+});
+
+test('"nahi rehne do" while asked for an amount cancels instead of saving ₹2', async () => {
+  const s = session();
+  assert.equal((await say(s, 'Imran bhai udhaar')).key, 'ask_amount');
+  const r = await say(s, 'nahi rehne do');
+  assert.equal(r.key, 'cancelled');
+});
+
+test('nickname alone ("doodh wale 50 udhaar") finds the customer but reads it back first', async () => {
+  const s = session();
+  const r = await say(s, 'doodh wale 50 udhaar');
+  assert.equal(r.key, 'confirm');
+  assert.match(r.draft.customerName, /doodh wale/);
+});
+
+test('"zero" is never saved as an amount', async () => {
+  const s = session();
+  assert.equal((await say(s, 'Imran bhai zero udhaar')).key, 'ask_amount');
+});
+
+test('payment phrasings across languages and scripts', async () => {
+  for (const u of ['Rekha didi se 500 mile', 'received 500 from Rekha didi', 'शर्मा जी गली वाले ने पाँच सौ दिए', 'ರಮೇಶ್ ಅಣ್ಣ ನೂರು ಕೊಟ್ರು']) {
+    const r = await say(session(), u);
+    assert.equal(r.key, 'payment_saved', u);
+  }
+});
