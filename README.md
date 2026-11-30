@@ -93,7 +93,7 @@ Tap any customer to see their ledger. **▶ Awaaz suno** plays the original reco
 ## Tests
 
 ```bash
-cd server && npm test   # 32 tests: numbers, scripts, intents, name matching, and every dialog flow against real Postgres SQL (PGlite)
+cd server && npm test   # 122 tests: numbers, scripts, intents, names, every dialog flow (real Postgres SQL via PGlite), plus 90 "atrangi" real-world edge cases (test/atrangi.test.js)
 ```
 
 ## Project layout
