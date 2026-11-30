@@ -1,0 +1,13 @@
+# Backup keep-awake: also wakes the demo if the host restarted or slept.
+# Set the repo variable LIVE_URL (Settings -> Secrets and variables -> Actions -> Variables).
+name: keep-awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LIVE_URL != '' }}
+    steps:
+      - run: curl -fsS --max-time 90 "${{ vars.LIVE_URL }}/api/health" || true

@@ -343,4 +343,17 @@ export async function createApp({ db } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { app, db } = await createApp();
   app.listen(PORT, () => console.log(`Bol Khata running on http://localhost:${PORT}  (db: ${db.kind})`));
+
+  // Keep-awake for free hosting (Render sleeps a free service after 15 min without inbound traffic,
+  // then the next visitor waits ~1 min). Render sets RENDER_EXTERNAL_URL automatically; KEEP_AWAKE_URL
+  // works on any host. One tiny health request every 10 min, so the demo link always opens instantly.
+  const keepAwake = process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL;
+  if (keepAwake && process.env.KEEP_AWAKE !== '0') {
+    const ping = () =>
+      fetch(`${keepAwake.replace(/\/$/, '')}/api/health`, { signal: AbortSignal.timeout(15000) })
+        .then((r) => console.log(`[keep-awake] ${r.status}`))
+        .catch((e) => console.warn('[keep-awake] failed:', e.message));
+    setInterval(ping, 10 * 60 * 1000).unref();
+    console.log(`[keep-awake] pinging ${keepAwake} every 10 min`);
+  }
 }
