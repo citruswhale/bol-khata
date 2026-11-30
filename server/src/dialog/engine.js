@@ -20,7 +20,6 @@
 //   * corrections ("nahi, 420 tha") only for the entry just made
 
 import { parseUtterance } from '../nlu/intents.js';
-import { parseAmount } from '../nlu/numbers.js';
 import { tokenize } from '../nlu/translit.js';
 import { matchCustomer, chooseCandidate, displayName } from '../nlu/names.js';
 import { phrase } from './phrases.js';
@@ -344,14 +343,15 @@ export function createEngine({ repo, llm = null, now = () => Date.now() }) {
       }
 
       if (s.state === 'await_amount') {
-        const amount = p.amount ?? parseAmount(tokenize(text));
+        // "nahi rehne do" / "cancel" first, so a stray word is never read as an amount
+        if ((p.isNo || p.intent === 'undo') && !p.amount) {
+          reset(s);
+          return reply(s, lang, 'cancelled');
+        }
+        const amount = p.amount;
         if (amount && amount > 0) {
           d.amount = Math.round(amount);
           return advance(s, lang, ctx);
-        }
-        if (p.isNo || p.intent === 'undo') {
-          reset(s);
-          return reply(s, lang, 'cancelled');
         }
         if (!isFreshCommand) return failure(s, lang, 'ask_amount', text);
       }

@@ -330,6 +330,9 @@ export async function createApp({ db } = {}) {
   }
 
   app.use((err, req, res, next) => {
+    // malformed or oversized request bodies are the client's fault, not a server error
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'request too large' });
     console.error('[error]', err);
     res.status(500).json({ error: 'Something went wrong', detail: err.message });
   });

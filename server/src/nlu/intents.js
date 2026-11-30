@@ -111,7 +111,7 @@ const ITEMS = set(
 // "likh do", "de do", "jod do": `do` here is the verb "give/do", not the number 2.
 const VERB_BEFORE_DO = set(
   'likh', 'de', 'jod', 'add', 'kar', 'bhej', 'bata', 'dikha', 'hata', 'mita', 'cancel', 'rakh', 'chadha', 'daal',
-  'dal', 'bana', 'sun', 'suna', 'yaad', 'dila', 'kaat', 'kat', 'badal', 'change', 'save', 'delete', 'undo', 'remove'
+  'dal', 'bana', 'sun', 'suna', 'rehne', 'rahne', 'jane', 'hone', 'chhod', 'chod', 'bol', 'bata', 'yaad', 'dila', 'kaat', 'kat', 'badal', 'change', 'save', 'delete', 'undo', 'remove'
 );
 
 const DESCRIPTOR = set('wale', 'wala', 'wali', 'vale', 'vala', 'vali', 'valu', 'walo');
@@ -273,11 +273,11 @@ export function parseUtterance(text) {
     }
   }
 
-  // name = first run of free/honorific tokens that contains at least one free token
+  // name = first run of free/honorific tokens that contains at least one free (or nickname) token
   let nameStart = -1;
   let nameEnd = -1;
   for (let i = 0; i < L.length; i++) {
-    if (role[i] === 'free') {
+    if (role[i] === 'free' || role[i] === 'nick') {
       let s = i;
       while (s > 0 && role[s - 1] === 'honorific') s--;
       let e = i;

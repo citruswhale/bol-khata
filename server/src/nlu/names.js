@@ -87,8 +87,11 @@ export function jaroWinkler(a, b) {
 
 function wordScore(a, b) {
   if (a === b) return 1;
-  const sk = skeleton(a) === skeleton(b) && skeleton(a).length >= 2 ? 0.93 : 0;
-  return Math.max(sk, jaroWinkler(a, b) * 0.97);
+  // same consonant skeleton = same-sounding name ("sarma"/"sharma", "rekka"/"rekha")
+  if (skeleton(a) === skeleton(b) && skeleton(a).length >= 2) return 0.93;
+  // different skeletons are different names even when spelled alike ("rajesh" vs "ramesh"):
+  // keep the score low so it can only ever be a weak match that is read back
+  return jaroWinkler(a, b) * 0.85;
 }
 
 /**
@@ -141,10 +144,20 @@ export function matchCustomer(spoken, customers) {
       const nick = scoreNickname(tokens, c);
       return { customer: c, name, nick, score: name + nick * 0.2 };
     })
-    .filter((s) => s.name >= WEAK_MATCH)
     .sort((a, b) => b.score - a.score);
+  const byName = scored.filter((s) => s.name >= WEAK_MATCH);
 
-  if (!scored.length) return { status: 'none', score: 0, candidates: [] };
+  if (!byName.length) {
+    // only a nickname was said: "doodh wale 50 udhaar"
+    const byNick = scored.filter((s) => s.nick >= 0.99);
+    if (byNick.length === 1) {
+      return { status: 'weak', customer: byNick[0].customer, score: 0.8, candidates: [byNick[0].customer] };
+    }
+    if (byNick.length > 1) return { status: 'ambiguous', candidates: byNick.map((s) => s.customer), score: 0.8 };
+    return { status: 'none', score: 0, candidates: [] };
+  }
+  scored.length = 0;
+  scored.push(...byName);
 
   const top = scored[0];
   const close = scored.filter((s) => top.name - s.name < 0.06);
