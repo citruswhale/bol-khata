@@ -332,9 +332,15 @@ export function parseUtterance(text) {
     intent = 'credit';
     confidence = 0.66;
     reasons.push('credit_inferred');
-  } else if (isBalanceQ || isBalanceCue) {
+  } else if (isBalanceCue || has(set('kitna', 'kitne', 'kitni', 'eshtu', 'evvalavu', 'evlo', 'entha', 'koto', 'kiti'), L)) {
+    // "kya" / "what" alone is just conversation, not a balance question
     intent = 'balance';
     confidence = 0.8;
+  }
+  // long rambling with a number in it is probably conversation: never auto-save it
+  if (L.length > 14 && (intent === 'credit' || intent === 'payment')) {
+    confidence = Math.min(confidence, 0.6);
+    reasons.push('chatter');
   }
 
   if (reasons.includes('multiple_amounts') && intent !== 'correct') confidence = Math.min(confidence, 0.6);

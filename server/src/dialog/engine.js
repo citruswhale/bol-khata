@@ -31,6 +31,8 @@ export const CORRECTION_WINDOW_MS = 10_000;
 // the confirmation is spoken aloud before the shopkeeper can react; give that time back
 export const SPEECH_GRACE_MS = 6_000;
 export const MAX_FAILURES = 2;
+// an open question ("haan ya nahi?") expires: a stray "haan" in later chatter must not confirm anything
+export const QUESTION_TTL_MS = 25_000;
 const SESSION_TTL_MS = 10 * 60_000;
 
 export function createEngine({ repo, llm = null, now = () => Date.now() }) {
@@ -41,6 +43,10 @@ export function createEngine({ repo, llm = null, now = () => Date.now() }) {
     if (!s || now() - s.touched > SESSION_TTL_MS) {
       s = { state: 'idle', draft: null, failures: 0, lastEntry: null };
       sessions.set(id, s);
+    } else if (s.state !== 'idle' && now() - s.touched > QUESTION_TTL_MS) {
+      s.state = 'idle';
+      s.draft = null;
+      s.failures = 0;
     }
     s.touched = now();
     return s;
@@ -111,6 +117,10 @@ export function createEngine({ repo, llm = null, now = () => Date.now() }) {
           keepListening: true,
           options: d.candidates,
         });
+      } else if (d.reasons.includes('credit_inferred') || d.reasons.includes('chatter')) {
+        // no "udhaar"/"diye" word and an unknown name: background talk ("kal petrol 110 ho gaya"), not an entry
+        reset(s);
+        return reply(s, lang, 'not_understood');
       } else {
         d.newName = displayName(d.customerText);
         s.state = 'await_new_customer';
