@@ -9,7 +9,7 @@
 // (see providers/llm.js), but this parser is always the first pass.
 
 import { loose, tokenize } from './translit.js';
-import { findNumbers } from './numbers.js';
+import { findNumbers, isNumberToken } from './numbers.js';
 import { HONORIFICS } from './names.js';
 
 const set = (...words) => new Set(words.map(loose));
@@ -24,7 +24,9 @@ export const LEX = {
     'diye', 'diya', 'die', 'diyeh', 'dia', 'jama', 'paid', 'pay', 'payment', 'wapas', 'vapas', 'lautaye', 'lautaya',
     'lauta', 'mile', 'mila', 'mil', 'received', 'receive', 'kottru', 'kottaru', 'kottidare', 'kotru', 'kottidru',
     'koduthar', 'kuduthar', 'kuduthanga', 'kuduthaanga', 'koduthanga', 'ichcharu', 'ichaaru', 'icharu', 'dilen',
-    'diyechen', 'diyeche', 'dile', 'bhare', 'bhara', 'chukaya', 'chukta', 'chuka', 'clear', 'cleared', 'gave', 'given'
+    'diyechen', 'diyeche', 'dile', 'bhare', 'bhara', 'chukaya', 'chukta', 'chuka', 'clear', 'cleared', 'gave', 'given',
+    // paid by UPI: "GPay kar diya", "PhonePe kiya", "scan kar diya"
+    'gpay', 'googlepay', 'phonepe', 'phonepay', 'paytm', 'upi', 'bhim', 'scan', 'scanned', 'transfer', 'transferred', 'online'
   ),
   balanceQ: set(
     'kitna', 'kitne', 'kitni', 'kya', 'how', 'much', 'eshtu', 'yestu', 'eshtide', 'evvalavu', 'evlo', 'evalo', 'entha',
@@ -68,9 +70,10 @@ export const LEX = {
 
 // Grammatical glue that is never part of a name or an item.
 const STOP = set(
+  'kal', 'parso', 'abhi', 'baad', 'later',
   'ne', 'ka', 'ki', 'ke', 'ko', 'se', 'me', 'mein', 'main', 'mai', 'par', 'pe', 'naam', 'name', 'account', 'hai', 'he',
   'hain', 'tha', 'thi', 'karo', 'kar', 'kardo', 'karna', 'kariye', 'dena', 'dijiye', 'de', 'lo', 'le', 'liya', 'liye',
-  'rs', 'rupay', 'rupaye', 'rupees', 'rupee', 'rupe', 'rupaiye', 'rupya', 'rupiya', 'ruppaye', 'rupai', 'rupayi',
+  'rs', 'ru', 'rupye', 'rupay', 'rupaye', 'rupees', 'rupee', 'rupe', 'rupaiye', 'rupya', 'rupiya', 'ruppaye', 'rupai', 'rupayi',
   'the', 'a', 'an', 'to', 'for', 'of', 'is', 'aur', 'and', 'bhi', 'abhi', 'please', 'plz', 'jara', 'zara', 'gaye',
   'gaya', 'gayi', 'ge', 'gu', 'ku', 'kku', 'kitta', 'avrige', 'avarige', 'hoga', 'hogi', 'raha', 'rahe', 'rakh', 'rakho',
   'unka', 'unke', 'inka', 'inke', 'iska', 'uska', 'mera', 'apna', 'its', 'from', 'by', 'bas', 'aage', 'wala', 'vala',
@@ -78,7 +81,7 @@ const STOP = set(
   'ok', 'acha', 'achha', 'haan', 'han', 'ji_haan', 'bhaiya_ji', 'phir', 'fir', 'sirf', 'only', 'ab', 'ye', 'yeh', 'vo', 'woh'
 );
 
-const MONEY = set('rs', 'rupay', 'rupaye', 'rupees', 'rupee', 'rupe', 'rupaiye', 'rupya', 'rupiya', 'ruppaye', 'rupai', 'rupayi', 'rupayi', 'inr', 'paise', 'rupaygal', 'rubai');
+const MONEY = set('rs', 'ru', 'rupye', 'rupay', 'rupaye', 'rupees', 'rupee', 'rupe', 'rupaiye', 'rupya', 'rupiya', 'ruppaye', 'rupai', 'rupayi', 'rupayi', 'inr', 'paise', 'rupaygal', 'rubai');
 
 const UNITS = new Map(
   [
@@ -121,6 +124,36 @@ export function pretty(word) {
   return word.replace(/aa$/, 'a').replace(/ii$/, 'i').replace(/uu$/, 'u');
 }
 
+// ---------- English loanwords written in Indic script ----------
+// "बैलेंस", "पेमेंट", "कैंसिल", "रिमाइंडर" transliterate to bailens / pement / kainsil / rimaindar.
+// We compare consonant skeletons against the English keywords we care about.
+function englishSkeleton(w) {
+  const x = loose(w)
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/ck|c|q/g, 'k')
+    .replace(/([kgtdpbs])h/g, '$1');
+  return (x[0] + x.slice(1).replace(/[aeiouyvh]/g, '')).replace(/(.)\1+/g, '$1');
+}
+const LOANWORDS = ['balance', 'payment', 'cancel', 'reminder', 'delete', 'summary', 'total', 'credit', 'message', 'report'];
+const LOAN_BY_SKELETON = new Map(LOANWORDS.map((w) => [englishSkeleton(w), loose(w)]));
+
+// Titles that are also used as someone's actual name in a shop ("Babu bhai", "Seth ji", "Patil kaka").
+export const NAME_LIKE_TITLES = set('babu', 'seth', 'sethji', 'dada', 'kaka', 'kaki', 'chacha', 'chachi', 'mama', 'mami', 'mausi', 'bua', 'tai', 'nana', 'nani');
+
+// "Rahul ki mummy": a person named after their child or relative. Part of the name, not a stop word.
+export const RELATIONS = set(
+  'mummy', 'mumma', 'mummi', 'mammi', 'maa', 'ma', 'mom', 'mother', 'papa', 'pappa', 'daddy', 'dad', 'father', 'ammi',
+  'abbu', 'amma', 'appa', 'beta', 'beti', 'bete', 'son', 'daughter', 'biwi', 'wife', 'patni', 'husband', 'pati', 'bahu',
+  'saas', 'sasur', 'nani', 'nana', 'dadi', 'dada', 'bhabhi', 'didi', 'bhai', 'behen', 'sister', 'brother', 'dost'
+);
+const POSSESSIVE = set('ki', 'ke', 'ka');
+const NEGATION = set('nahi', 'nahin', 'nai', 'not', 'didn', 'didnt', 'never', 'illa', 'illai', 'ledu', 'nako');
+// future tense: "kal degi", "de dunga", "bhej denge" = a promise, nothing has happened yet
+const FUTURE = set('degi', 'dega', 'denge', 'dungi', 'dunga', 'dedegi', 'dedega', 'dedenge', 'karega', 'karegi', 'karenge', 'kodtini', 'kodtare', 'kudupen', 'kudupanga', 'will', 'tomorrow');
+const CORRECTION_VERB = set('kar', 'karo', 'kardo', 'kariye', 'badal', 'badlo', 'change', 'make');
+const SLANG_MULT = set('peti', 'khokha', 'khoka');
+const MULT_OF = (w) => (w === 'peti' ? 100000 : 10000000);
+
 function has(lexSet, toks) {
   return toks.some((t) => lexSet.has(t));
 }
@@ -133,9 +166,22 @@ export function parseUtterance(text) {
   const L = tokens.map(loose);
   const reasons = [];
 
+  const KNOWN = [STOP, MONEY, ITEMS, HONORIFICS, ...Object.values(LEX)];
+  for (let i = 0; i < L.length; i++) {
+    if (L[i].length < 5 || /\d/.test(L[i]) || KNOWN.some((k) => k.has(L[i])) || isNumberToken(tokens[i])) continue;
+    const kw = LOAN_BY_SKELETON.get(englishSkeleton(L[i]));
+    if (kw) L[i] = kw;
+  }
+
   // 1. mask verb-particle "do" so "likh do" doesn't become the number 2
   const masked = tokens.slice();
+  const forcedName = new Set();
   for (let i = 0; i < L.length; i++) {
+    // a number word right before an honorific is a name: "Das babu", "Sattar bhai"
+    if (!/^\d/.test(tokens[i]) && isNumberToken(tokens[i]) && HONORIFICS.has(L[i + 1] || '')) {
+      masked[i] = '_';
+      forcedName.add(i);
+    }
     if (L[i] === 'do' && i > 0 && VERB_BEFORE_DO.has(L[i - 1])) masked[i] = '_';
     // "do" as the very last word after a non-number word is almost always the verb
     if (L[i] === 'do' && i === L.length - 1 && i > 0 && !UNITS.has(L[i + 1] || '')) {
@@ -151,6 +197,13 @@ export function parseUtterance(text) {
   for (const n of numbers) {
     const next = L[n.end];
     const prev = L[n.start - 1];
+    const slang = SLANG_MULT.has(L[n.end - 1]);
+    if (slang && next && (ITEMS.has(next) || !KNOWN.some((k) => k.has(next)))) {
+      // "ek peti tamatar": peti is a crate here, not a lakh
+      quantities.push({ ...n, value: Math.max(1, Math.round(n.value / MULT_OF(L[n.end - 1]))), unit: 'box', unitIndex: n.end - 1, end: n.end - 1 });
+      continue;
+    }
+    if (slang) reasons.push('slang_amount');
     if (next && UNITS.has(next)) {
       quantities.push({ ...n, unit: UNITS.get(next), unitIndex: n.end });
     } else if ((next && MONEY.has(next)) || (prev && MONEY.has(prev))) {
@@ -169,12 +222,31 @@ export function parseUtterance(text) {
     }
   }
 
+  // Which number is the amount? The one right next to the action word ("240 udhaar", "diye 500")
+  // beats one next to "rupaye", which beats the last one. Any second amount means read it back.
+  const ACTION = (t) => LEX.credit.has(t) || LEX.payment.has(t);
+  const adjacent = (n) => {
+    for (const k of [n.end, n.end + 1, n.start - 1]) {
+      if (k === n.end + 1 && !(MONEY.has(L[n.end]) || STOP.has(L[n.end]))) continue;
+      if (L[k] && ACTION(L[k])) return true;
+    }
+    return false;
+  };
   let amount = null;
-  const cued = money.filter((m) => m.cued);
-  const pool = cued.length ? cued : money;
-  if (pool.length) {
-    amount = Math.round(pool[pool.length - 1].value);
-    if (pool.length > 1) reasons.push('multiple_amounts');
+  if (money.length) {
+    const pick = money.filter(adjacent).pop() || money.filter((m) => m.cued).pop() || money[money.length - 1];
+    amount = Math.round(pick.value);
+    if (money.length > 1) reasons.push('multiple_amounts');
+  }
+
+  // "Rekha didi ka 240 ko 250 kar do": a correction from X to Y
+  let correctionTo = null;
+  for (let a = 0; a + 1 < money.length; a++) {
+    const [x, y] = [money[a], money[a + 1]];
+    const between = L.slice(x.end, y.start);
+    if (between.length === 1 && between[0] === 'ko' && L.slice(y.end, y.end + 3).some((t) => CORRECTION_VERB.has(t))) {
+      correctionTo = Math.round(y.value);
+    }
   }
 
   // 3. intent
@@ -186,16 +258,46 @@ export function parseUtterance(text) {
   const isToday = has(LEX.today, L);
   const isBalanceQ = has(LEX.balanceQ, L);
   const isBalanceCue = has(LEX.balanceCue, L);
-  const hasCredit = has(LEX.credit, L);
-  const hasPayment = has(LEX.payment, L);
+  let hasPayment = has(LEX.payment, L);
+  let hasCreditWord = has(LEX.credit, L);
+  // "udhaar nahi, cash diya": the negation belongs to udhaar -> a cash sale, nothing to write
+  const creditNegated = L.some((t, i) => LEX.credit.has(t) && NEGATION.has(L[i + 1] || ''));
+  const isPromise = has(FUTURE, L);
+  // "abhi nahi diya" (has NOT paid): a negation just before the payment verb cancels it
+  const paymentNegated = L.some(
+    (t, i) =>
+      LEX.payment.has(t) &&
+      L.slice(Math.max(0, i - 2), i).some((x, k, arr) => NEGATION.has(x) && !LEX.credit.has(L[Math.max(0, i - 2) + k - 1] || ''))
+  );
+  if (paymentNegated) {
+    hasPayment = false;
+    reasons.push('negated_payment');
+  }
   const hasNe = L.includes('ne');
+  const hasCredit = hasCreditWord && !creditNegated;
   const hasKo = L.includes('ko');
 
   let intent = 'unknown';
   let confidence = 0.95;
 
-  if (isReminder) {
+  if (correctionTo) {
+    intent = 'correct';
+    amount = correctionTo;
+    confidence = 0.9;
+  } else if (isReminder) {
     intent = isEveryone ? 'remind_all' : 'remind';
+  } else if (creditNegated) {
+    intent = 'unknown';
+    reasons.push('cash_sale');
+  } else if (isPromise && !hasCredit) {
+    // "Rekha didi kal degi 500": a promise to pay. Nothing to save; answer with the balance.
+    intent = 'balance';
+    confidence = 0.6;
+    reasons.push('promise');
+  } else if (paymentNegated && !hasCredit) {
+    // nothing to save: tell them the balance instead
+    intent = 'balance';
+    confidence = 0.6;
   } else if (hasNumber && (isUndo || (correctionCue && !hasCredit && !hasPayment && L.length <= 6))) {
     // "nahi, 420 tha" / "galat, 420" / "420 karo"
     intent = 'correct';
@@ -235,7 +337,8 @@ export function parseUtterance(text) {
     confidence = 0.8;
   }
 
-  if (reasons.includes('multiple_amounts')) confidence = Math.min(confidence, 0.6);
+  if (reasons.includes('multiple_amounts') && intent !== 'correct') confidence = Math.min(confidence, 0.6);
+  if (reasons.includes('slang_amount')) confidence = Math.min(confidence, 0.65);
 
   // 4. split remaining words into name text and item text
   const role = new Array(L.length).fill('free');
@@ -247,7 +350,9 @@ export function parseUtterance(text) {
   for (let i = 0; i < L.length; i++) {
     if (role[i] !== 'free') continue;
     const t = L[i];
-    if (masked[i] === '_') role[i] = 'stop';
+    if (forcedName.has(i)) role[i] = 'free';
+    else if (FUTURE.has(t)) role[i] = 'stop';
+    else if (masked[i] === '_') role[i] = 'stop';
     else if (MONEY.has(t)) role[i] = 'stop';
     else if (ITEMS.has(t)) role[i] = 'item';
     else if (HALF.has(t) && UNITS.has(L[i + 1] || '')) role[i] = 'qty';
@@ -286,6 +391,24 @@ export function parseUtterance(text) {
       nameEnd = e + 1;
       break;
     }
+  }
+  // only titles were said: "Babu bhai", "Seth ji". Use them if one of them is commonly a name.
+  if (nameStart < 0) {
+    for (let i = 0; i < L.length; i++) {
+      if (role[i] === 'honorific' && NAME_LIKE_TITLES.has(L[i])) {
+        let s = i;
+        let e = i;
+        while (e + 1 < L.length && role[e + 1] === 'honorific') e++;
+        nameStart = s;
+        nameEnd = e + 1;
+        break;
+      }
+    }
+  }
+  // "Rahul ki mummy": keep the relation, it is a different person from Rahul
+  if (nameStart >= 0 && POSSESSIVE.has(L[nameEnd] || '') && RELATIONS.has(L[nameEnd + 1] || '')) {
+    role[nameEnd] = role[nameEnd + 1] = 'name';
+    nameEnd += 2;
   }
   const customerText = nameStart >= 0 ? tokens.slice(nameStart, nameEnd).map(pretty).join(' ') : '';
 

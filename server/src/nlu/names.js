@@ -23,11 +23,24 @@ export const HONORIFICS = new Set(
 // Words that describe a person but are not their name ("wale", "wali" in "gali wale").
 const DESCRIPTOR_WORDS = new Set(['wale', 'wala', 'wali', 'vale', 'vala', 'vali', 'valu', 'ka', 'ki', 'ke'].map(loose));
 
-/** "Sharmaji" -> ["sharma"], "Sharma ji doodh wale" -> ["sharma","dudh"] */
+const NAME_LIKE = new Set(['babu', 'seth', 'sethji', 'dada', 'kaka', 'kaki', 'chacha', 'chachi', 'mama', 'mami', 'mausi', 'bua', 'tai', 'nana', 'nani'].map(loose));
+const RELATION_WORDS = new Set(
+  ['mummy', 'mumma', 'mummi', 'mammi', 'maa', 'ma', 'mom', 'mother', 'papa', 'pappa', 'daddy', 'dad', 'father', 'ammi', 'abbu', 'amma', 'appa',
+    'beta', 'beti', 'bete', 'son', 'daughter', 'biwi', 'wife', 'patni', 'husband', 'pati', 'bahu', 'saas', 'sasur', 'nani', 'nana', 'dadi',
+    'dada', 'bhabhi', 'didi', 'bhai', 'behen', 'sister', 'brother', 'dost'].map(loose)
+);
+
+/** "Sharmaji" -> ["sharma"], "Sharma ji doodh wale" -> ["sharma","dudh"], "Rahul ki mummy" -> ["rahul","mummy"] */
 export function nameTokens(text) {
   const out = [];
-  for (let t of tokenize(text)) {
-    t = loose(t);
+  const raw = tokenize(text).map(loose);
+  for (let k = 0; k < raw.length; k++) {
+    let t = raw[k];
+    // relation after a possessive is part of who they are: "Rahul ki mummy"
+    if (k > 0 && ['ki', 'ke', 'ka'].includes(raw[k - 1]) && RELATION_WORDS.has(t)) {
+      out.push(t);
+      continue;
+    }
     if (HONORIFICS.has(t) || DESCRIPTOR_WORDS.has(t)) continue;
     // glued honorific: "sharmaji", "guptajee", "raviannа"
     for (const h of ['ji', 'bhai', 'anna', 'akka', 'garu', 'didi']) {
@@ -38,6 +51,12 @@ export function nameTokens(text) {
     }
     if (t) out.push(t);
   }
+  // stutter: "Re Re Rekha" -> drop fragments that the next word repeats
+  for (let k = out.length - 2; k >= 0; k--) {
+    if (out[k + 1].startsWith(out[k]) && out[k].length < out[k + 1].length + 1) out.splice(k, 1);
+  }
+  // nothing left but titles ("Babu bhai", "Seth ji"): a name-like title is the name
+  if (!out.length) return raw.filter((t) => NAME_LIKE.has(t));
   return out;
 }
 
@@ -85,13 +104,23 @@ export function jaroWinkler(a, b) {
   return jaro + prefix * 0.1 * (1 - jaro);
 }
 
-function wordScore(a, b) {
+/**
+ * Looser skeleton for sounds speech recognisers and scripts confuse:
+ * ch/sh/s (चर्मा for शर्मा), and voicing (Tamil script writes k/g, t/d, p/b with one letter).
+ */
+export function looseSkeleton(word) {
+  return skeleton(word).replace(/c|j|z/g, 's').replace(/g/g, 'k').replace(/d/g, 't').replace(/b/g, 'p').replace(/(.)\1+/g, '$1');
+}
+
+function wordScore(a, b, { nickname = false } = {}) {
   if (a === b) return 1;
   // same consonant skeleton = same-sounding name ("sarma"/"sharma", "rekka"/"rekha")
   if (skeleton(a) === skeleton(b) && skeleton(a).length >= 2) return 0.93;
-  // different skeletons are different names even when spelled alike ("rajesh" vs "ramesh"):
-  // keep the score low so it can only ever be a weak match that is read back
-  return jaroWinkler(a, b) * 0.85;
+  // ch/sh or voicing confusions: alone it is only a weak match (read back); a nickname may confirm it
+  if (looseSkeleton(a) === looseSkeleton(b) && looseSkeleton(a).length >= 2) return nickname ? 0.9 : 0.8;
+  // different consonant skeletons are different names even when spelled alike ("rajesh" vs "ramesh"):
+  // spelling similarity alone can never reach even a weak match
+  return jaroWinkler(a, b) * 0.7;
 }
 
 /**
@@ -112,9 +141,10 @@ export function scoreName(spokenTokens, customer) {
   // spoken words that match nothing in the name (and nothing in the nickname) dilute the score a little
   const nick = nameTokens(customer.nickname || '');
   const extras = spokenTokens.filter(
-    (s) => !target.some((t) => wordScore(s, t) > 0.85) && !nick.some((n) => wordScore(s, n) > 0.85)
+    (s) => !target.some((t) => wordScore(s, t) >= WEAK_MATCH) && !nick.some((n) => wordScore(s, n, { nickname: true }) > 0.85)
   ).length;
-  score -= Math.min(0.15, extras * 0.05);
+  // extra spoken words that match nothing make it a different person ("Rahul ki mummy" is not "Rahul")
+  score -= Math.min(0.3, extras * 0.1);
   return Math.max(0, Math.min(1, score));
 }
 
@@ -123,7 +153,7 @@ export function scoreNickname(spokenTokens, customer) {
   const nick = nameTokens(customer.nickname || '');
   if (!nick.length) return 0;
   let hits = 0;
-  for (const n of nick) if (spokenTokens.some((s) => wordScore(s, n) > 0.85)) hits++;
+  for (const n of nick) if (spokenTokens.some((s) => wordScore(s, n, { nickname: true }) > 0.85)) hits++;
   return hits / nick.length;
 }
 
@@ -169,6 +199,8 @@ export function matchCustomer(spoken, customers) {
     }
     return { status: 'ambiguous', candidates: close.map((s) => s.customer), score: top.name };
   }
+  // a weak name match that the nickname also confirms is two independent signals agreeing
+  if (top.name < STRONG_MATCH && top.nick >= 0.99) return { status: 'match', customer: top.customer, score: top.name };
   return {
     status: top.name >= STRONG_MATCH ? 'match' : 'weak',
     customer: top.customer,

@@ -440,6 +440,7 @@ export function createEngine({ repo, llm = null, now = () => Date.now() }) {
       case 'correct':
         return correct(s, lang, p.amount);
       default:
+        if (p.reasons.includes('cash_sale')) return reply(s, lang, 'cancelled');
         if (p.isYes || p.isNo) return reply(s, lang, 'not_understood', {}, { keepListening: true });
         return failure(s, lang, 'not_understood', text);
     }

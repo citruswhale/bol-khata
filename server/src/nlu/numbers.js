@@ -91,6 +91,8 @@ const rawMultipliers = {
   hazar: 1000, hazaar: 1000, hajar: 1000, hajaar: 1000, thousand: 1000,
   savira: 1000, saavira: 1000, ayiram: 1000, aayiram: 1000, veyyi: 1000,
   lakh: 100000, lac: 100000, lakhs: 100000, laakh: 100000,
+  // Mumbai trade slang (read back before saving: see intents.js)
+  peti: 100000, khokha: 10000000, khoka: 10000000,
 };
 
 // Fraction words. "pre" ones modify the *next* number (saade teen sau = 3.5 * 100).
@@ -98,6 +100,8 @@ const rawFractions = {
   dhai: { value: 2.5 }, adhai: { value: 2.5 }, dedh: { value: 1.5 }, derh: { value: 1.5 }, dhed: { value: 1.5 },
   saade: { pre: 0.5 }, sade: { pre: 0.5 }, sarhe: { pre: 0.5 }, sadhe: { pre: 0.5 },
   sava: { pre: 0.25 }, savaa: { pre: 0.25 }, paune: { pre: -0.25 }, pone: { pre: -0.25 },
+  // Marathi (adich = 2.5, did = 1.5) and Bengali (der = 1.5), mostly heard glued: adichshe, didshe, dersho
+  adich: { value: 2.5 }, adhich: { value: 2.5 }, did: { value: 1.5 }, der: { value: 1.5 },
 };
 
 const fold = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [loose(k), v]));
@@ -110,6 +114,21 @@ const JOINERS = new Set(['and', 'aur', 'or', 'mattu', 'um']);
 // Kannada compound numbers: "nalavattaidu" = nalavattu (40) + aidu (5).
 const KN_TENS = ['ippattu', 'muvattu', 'nalavattu', 'aivattu', 'aravattu', 'eppattu', 'embattu', 'tombattu']
   .map((w) => [loose(w).replace(/u$/, ''), raw[w]]);
+
+// Words that are numbers only right before sau/hazaar/lakh, because on their own
+// they are ordinary words. Speech recognisers really produce these spellings:
+// "now sau" (nau sau), "टू सौ" (English two in Devanagari), "डाई सौ" (dhai sau).
+const BEFORE_MULTIPLIER = fold({ tu: 2, too: 2, now: 9, dai: 2.5, daai: 2.5, dhaai: 2.5 });
+// "so" / "sow" = sau, but only next to a number or a rupee word ("do so", "so rupees")
+const SAU_LOOKALIKES = new Set(['so', 'sow', 'sou']);
+const MONEY_NEXT = new Set(['rs', 'rupees', 'rupee', 'rupaye', 'rupye', 'rupay', 'rupya', 'rupai', 'rupiya', 'rupaiye']);
+
+// Marathi "-she" and Bengali "-sho" glue the hundreds onto the number: donshe, adichshe, dersho, tinsho
+const GLUED_HUNDRED = /^(.+?)(she|sho|se)$/;
+const GLUE_ONLY = fold({ du: 2, dui: 2, ek: 1, tin: 3, char: 4, pach: 5, panch: 5, saha: 6, sat: 7, at: 8, nau: 9 });
+
+const DIGIT_WORDS = new Set(['zero', 'shunya', 'sunya', 'sifar']);
+const REPEATERS = { double: 2, triple: 3, dabal: 2, trippal: 3 };
 
 // Bare English/Hindi "no" etc. must never be read as a number, so keep this list tiny.
 function unitValue(tok) {
@@ -132,11 +151,70 @@ function classify(rawTok) {
   if (tok in HUNDREDS) return { kind: 'hundreds', value: HUNDREDS[tok] };
   const v = unitValue(tok);
   if (v !== undefined) return { kind: 'word', value: v };
+  const g = GLUED_HUNDRED.exec(tok);
+  if (g && tok.length >= 5) {
+    const head = g[1];
+    const base = FRACTIONS[head]?.value ?? GLUE_ONLY[head] ?? (unitValue(head) < 10 ? unitValue(head) : undefined);
+    if (base !== undefined) return { kind: 'hundreds', value: base * 100 };
+  }
+  return null;
+}
+
+/** classify with neighbours: handles words that are numbers only in context */
+function classifyAt(tokens, j) {
+  const c = classify(tokens[j]);
+  if (c) return c;
+  const tok = loose(tokens[j]);
+  const next = tokens[j + 1] ? loose(tokens[j + 1]) : '';
+  const nextC = tokens[j + 1] ? classify(tokens[j + 1]) : null;
+  if (tok in BEFORE_MULTIPLIER && nextC?.kind === 'mult') return { kind: 'word', value: BEFORE_MULTIPLIER[tok] };
+  if (SAU_LOOKALIKES.has(tokens[j])) {
+    const prevC = j > 0 ? classify(tokens[j - 1]) : null;
+    if ((prevC && prevC.kind === 'word' && prevC.value < 100) || MONEY_NEXT.has(tokens[j + 1] || '')) return { kind: 'mult', value: 100 };
+  }
   return null;
 }
 
 export function isNumberToken(tok) {
   return classify(tok) !== null;
+}
+
+const singleDigit = (tokens, j) => {
+  const t = tokens[j];
+  if (t === undefined) return null;
+  if (/^\d$/.test(t)) return Number(t);
+  if (DIGIT_WORDS.has(loose(t))) return 0;
+  const c = classify(t);
+  return c && c.kind === 'word' && Number.isInteger(c.value) && c.value < 10 ? c.value : null;
+};
+
+/**
+ * Digit-by-digit speech: "do chaar zero" = 240, "double five" = 55, "nine eight four" ...
+ * Only taken when it is unmistakable: it contains zero / double / triple, or three+ digits in a row.
+ */
+function parseDigitSequence(tokens, i) {
+  let digits = '';
+  let j = i;
+  let marker = false;
+  while (j < tokens.length) {
+    const rep = REPEATERS[loose(tokens[j])];
+    if (rep && singleDigit(tokens, j + 1) !== null) {
+      digits += String(singleDigit(tokens, j + 1)).repeat(rep);
+      marker = true;
+      j += 2;
+      continue;
+    }
+    const d = singleDigit(tokens, j);
+    if (d === null) break;
+    if (DIGIT_WORDS.has(loose(tokens[j]))) marker = true;
+    digits += String(d);
+    j++;
+  }
+  if (!digits) return null;
+  const next = tokens[j] && classify(tokens[j]);
+  if (next && next.kind === 'mult') return null; // "do teen sau" is a range, not 23
+  if (marker || digits.length >= 3) return { value: Number(digits), end: j };
+  return null;
 }
 
 /**
@@ -154,11 +232,11 @@ function parseAt(tokens, i) {
   let j = i;
 
   for (; j < tokens.length; j++) {
-    const c = classify(tokens[j]);
+    const c = classifyAt(tokens, j);
     if (!c) {
       // "two hundred AND forty", "ek sau AUR bees"
       if (JOINERS.has(tokens[j]) && sawMultiplier && consumed > 0) {
-        const next = tokens[j + 1] && classify(tokens[j + 1]);
+        const next = tokens[j + 1] && classifyAt(tokens, j + 1);
         if (next && (next.kind === 'word' || next.kind === 'digits') && next.value < 100) continue;
       }
       break;
@@ -172,6 +250,11 @@ function parseAt(tokens, i) {
     }
     if (c.kind === 'mult') {
       if (lastKind === 'mult' && c.value <= lastValue) break;
+      // "sava sau" = 125, "paune sau" = 75, "saade hazaar"... a fraction straight before a multiplier
+      if (lastKind === 'pre') {
+        current = 1 + pre;
+        pre = 0;
+      }
       const base = current === 0 ? 1 : current;
       if (c.value === 100) {
         current = base * 100;
@@ -233,7 +316,7 @@ export function findNumbers(tokens) {
   const found = [];
   let i = 0;
   while (i < tokens.length) {
-    const r = parseAt(tokens, i);
+    const r = parseDigitSequence(tokens, i) || parseAt(tokens, i);
     if (r) {
       found.push({ value: r.value, start: i, end: r.end, text: tokens.slice(i, r.end).join(' ') });
       i = r.end;

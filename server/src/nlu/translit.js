@@ -43,7 +43,7 @@ const MATRAS = {
   0x57: 'au', // Tamil/Malayalam au length mark
 };
 
-const TAMIL_OVERRIDES = { 0x1f: 'd', 0x24: 'th' };
+const TAMIL_OVERRIDES = { 0x1a: 's', 0x1f: 'd', 0x24: 'th' };
 
 const VIRAMA = 0x4d;
 const NUKTA = 0x3c;
@@ -66,29 +66,26 @@ export function hasIndicScript(text) {
 /**
  * Transliterate a string that may contain any mix of Indic scripts and Latin.
  * Latin characters, digits and punctuation pass through untouched.
+ *
+ * Each word is built as a list of syllable units first, so that Hindi /
+ * Bengali / Marathi schwa deletion can be applied the way people actually
+ * pronounce: the inherent "a" is dropped at the end of a word and in the
+ * middle when it sits between a vowel and a consonant+vowel
+ * (उनचास = un-chaas, not una-chaas; सबको = sab-ko; अडीचशे = adich-she).
  */
 export function transliterate(text) {
   if (!text) return '';
   let out = '';
-  // Per-word buffer so we can apply word-final schwa deletion for North Indian scripts.
-  let word = '';
-  let pendingInherent = false; // consonant emitted, waiting to see if a matra/virama follows
+  let units = []; // { c: consonant text, v: vowel text | null (virama) | 'INH' (inherent), tail: '' }
   let wordBlock = null;
 
-  const flushInherent = () => {
-    if (pendingInherent) {
-      word += 'a';
-      pendingInherent = false;
-    }
-  };
+  const last = () => units[units.length - 1];
   const endWord = () => {
-    if (pendingInherent) {
-      // Hindi/Bengali/etc. drop the inherent vowel at the end of a word (शर्मा -> sharmaa, but राम -> raam)
-      if (!(wordBlock && wordBlock.schwaDeletion)) word += 'a';
-      pendingInherent = false;
+    if (units.length) {
+      if (wordBlock && wordBlock.schwaDeletion) applySchwaDeletion(units);
+      out += units.map((u) => u.c + (u.v === 'INH' ? 'a' : u.v || '') + u.tail).join('');
     }
-    out += word;
-    word = '';
+    units = [];
     wordBlock = null;
   };
 
@@ -104,30 +101,27 @@ export function transliterate(text) {
     const off = cp - block.start;
 
     if (off >= 0x66 && off <= 0x6f) {
-      flushInherent();
-      word += String(off - 0x66);
+      units.push({ c: '', v: String(off - 0x66), tail: '', digit: true });
     } else if (CONSONANTS[off]) {
-      flushInherent();
-      // Tamil writes voiced and unvoiced stops with one letter; ட is usually "d", த usually "th"
-      word += block.script === 'taml' && TAMIL_OVERRIDES[off] ? TAMIL_OVERRIDES[off] : CONSONANTS[off];
-      pendingInherent = true;
+      // Tamil writes voiced and unvoiced stops with one letter; ட is usually "d", த "th", ச "s"
+      const c = block.script === 'taml' && TAMIL_OVERRIDES[off] ? TAMIL_OVERRIDES[off] : CONSONANTS[off];
+      units.push({ c, v: 'INH', tail: '' });
     } else if (MATRAS[off]) {
-      pendingInherent = false;
-      word += MATRAS[off];
+      if (last() && last().c) last().v = MATRAS[off];
+      else units.push({ c: '', v: MATRAS[off], tail: '' });
     } else if (off === VIRAMA) {
-      pendingInherent = false;
+      if (last()) last().v = null;
     } else if (off === NUKTA) {
-      // ज + ़ => z, फ + ़ => f ; good enough to patch the last consonant
-      if (word.endsWith('j')) word = word.slice(0, -1) + 'z';
-      else if (word.endsWith('ph')) word = word.slice(0, -2) + 'f';
+      const u = last();
+      if (u && u.c === 'j') u.c = 'z';
+      else if (u && u.c === 'ph') u.c = 'f';
+      else if (u && (u.c === 'd' || u.c === 'dh')) u.c = u.c === 'd' ? 'r' : 'rh';
     } else if (VOWELS[off]) {
-      flushInherent();
-      word += VOWELS[off];
+      units.push({ c: '', v: VOWELS[off], tail: '' });
     } else if (NASALS[off]) {
-      flushInherent();
-      word += NASALS[off];
+      if (last()) last().tail += NASALS[off];
+      else units.push({ c: '', v: '', tail: NASALS[off] });
     } else if (off === 0x64 || off === 0x65) {
-      // danda / double danda: sentence break
       endWord();
       out += ' ';
     }
@@ -135,6 +129,22 @@ export function transliterate(text) {
   }
   endWord();
   return out;
+}
+
+const hasVowel = (u) => u && !u.digit && u.v !== null && u.v !== '' && !u.dropped;
+
+function applySchwaDeletion(units) {
+  for (let i = units.length - 1; i >= 0; i--) {
+    const u = units[i];
+    if (u.v !== 'INH' || u.tail) continue;
+    const isLast = i === units.length - 1;
+    const prev = units[i - 1];
+    const next = units[i + 1];
+    if (isLast || (i > 0 && hasVowel(prev) && next && next.c && hasVowel(next))) {
+      u.v = '';
+      u.dropped = true;
+    }
+  }
 }
 
 /**
@@ -161,7 +171,8 @@ export function loose(word) {
 export function tokenize(text) {
   const latin = transliterate(String(text || ''))
     .replace(/₹\s*/g, ' rs ')
-    .replace(/(\d),(?=\d)/g, '$1') // 1,240 -> 1240
+    .replace(/(\d),(?=\d)/g, '$1') // 1,240 / 1,50,000 -> 1240 / 150000
+    .replace(/([a-z\u0900-\u0dff])\.(?=\d)/gi, '$1 ') // Rs.240 -> Rs 240
     .replace(/(\d)\s*(k)\b/gi, '$1 hazar') // 2k -> 2 hazar
     .replace(/(\d+)([a-z]+)/gi, '$1 $2') // 240rs -> 240 rs
     .replace(/([a-z]+)(\d+)/gi, '$1 $2')
